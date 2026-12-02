@@ -9,8 +9,12 @@
          with winget, falling back to the signed installer from python.org.
       2. Creates a private virtual environment (.venv) inside the Speak folder
          and installs the packages from requirements.txt (prebuilt wheels only).
-      3. Downloads the speech model and the AI cleanup model (one time).
-      4. Adds "Speak" to the Desktop and Start Menu, and "speak" to the PATH.
+      3. Downloads the offline speech model (Parakeet TDT 0.6B v3) and local AI
+         cleanup model (Gemma 4 E2B) once, verified with SHA-256 checksums.
+      4. Compiles the native Win11 frameless WebView2 desktop host (Speak.exe)
+         locally using Windows' built-in C# compiler and Microsoft's official
+         WebView2 NuGet package (falls back cleanly to Edge --app if offline).
+      5. Adds "Speak" to the Desktop and Start Menu, and "speak" to the PATH.
 
     Two ways to run it:
 
@@ -21,7 +25,7 @@
       * From a downloaded or cloned folder: double-click setup.cmd. Speak is
         set up in that folder.
 
-    Running it again updates Speak. Your settings, dictionary and models are kept.
+    Running it again updates Speak. Your settings, history, dictionary and models are kept.
 
     Optional environment variables (used because "irm | iex" cannot pass
     parameters): SPEAK_INSTALL_DIR, SPEAK_BRANCH, SPEAK_NO_SHORTCUTS=1,
@@ -35,15 +39,12 @@ param(
     [switch] $NoLaunch = ($env:SPEAK_NO_LAUNCH -eq '1')
 )
 
-# "irm | iex" runs this in the caller's session, so preferences changed here
-# are restored at the end instead of leaking into the user's PowerShell.
 $SpeakSavedPrefs = @($ErrorActionPreference, $ProgressPreference)
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with the progress bar on PS 5.1
+$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $Repo = 'xav-art/Speak'
-# Prebuilt CPU wheels of llama-cpp-python (PyPI only has the source, which needs a C++ compiler).
 $LlamaWheelIndex = 'https://abetlen.github.io/llama-cpp-python/whl/cpu'
 $PythonFallbackUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'
 $ShortcutName = 'Speak'
@@ -63,9 +64,8 @@ function Stop-Install([string] $text) {
 # ---- Python -----------------------------------------------------------------
 
 function Test-Python([string] $exe) {
-    # Accept 64-bit CPython 3.10-3.13 (all dependencies ship prebuilt wheels for these).
     if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return $false }
-    if ($exe -like '*\WindowsApps\*') { return $false }   # Microsoft Store alias, not a real Python
+    if ($exe -like '*\WindowsApps\*') { return $false }
     try {
         $out = & $exe -c "import sys, struct; print(sys.version_info[0], sys.version_info[1], struct.calcsize('P') * 8)" 2>$null
         $major, $minor, $bits = "$out".Trim() -split ' '
@@ -126,9 +126,6 @@ function Install-Python {
 # ---- Files ------------------------------------------------------------------
 
 function Get-SpeakSource([string] $dest, [string] $branch) {
-    # Downloads the repository as a ZIP and copies the app files over $dest.
-    # Personal files (config, dictionary) and models are not in the ZIP, so
-    # they are never overwritten.
     $zip = Join-Path $env:TEMP "speak-$branch.zip"
     $tmp = Join-Path $env:TEMP "speak-$branch-extract"
     Write-Info "Downloading Speak ($branch) from github.com/$Repo ..."
@@ -146,13 +143,21 @@ function Get-SpeakSource([string] $dest, [string] $branch) {
 
 function Get-RunningSpeak([string] $dir) {
     $script = Join-Path $dir 'speak.py'
-    Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($script, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+    $scriptW = Join-Path $dir 'speak.pyw'
+    $exe = Join-Path $dir 'Speak.exe'
+    Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe' OR Name = 'Speak.exe'" -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.CommandLine -and (
+                $_.CommandLine.IndexOf($script, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                $_.CommandLine.IndexOf($scriptW, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                $_.CommandLine.IndexOf($exe, [StringComparison]::OrdinalIgnoreCase) -ge 0
+            )
+        }
 }
 
 function Wait-SpeakClosed([string] $dir) {
     while (Get-RunningSpeak $dir) {
-        Write-Warn 'Speak is running. Close the Speak window, then press Enter to continue.'
+        Write-Warn 'Speak is running. Right-click the Speak tray icon -> Quit Speak, then press Enter to continue.'
         [void](Read-Host)
     }
 }
@@ -201,19 +206,23 @@ function Invoke-Uninstall([string] $dir) {
     }
     if (Test-Path -LiteralPath $sc.StartFolder) { Remove-Item -LiteralPath $sc.StartFolder -Recurse -Force }
     Set-UserPath $dir $false
-    Write-Ok 'Shortcuts and PATH entry removed.'
+    try {
+        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Speak' -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'SpeakV2' -ErrorAction SilentlyContinue
+    } catch { }
+    Write-Ok 'Shortcuts, startup entry, and PATH entry removed.'
 
-    $answer = Read-Host '    Also delete your personal dictionary, settings, voice sample and untranscribed meeting recordings? Type YES to delete them, or press Enter to keep them'
+    $answer = Read-Host '    Also delete your personal dictionary, history, settings, voice sample, and untranscribed recordings? Type YES to delete them, or press Enter to keep them'
     Set-Location $env:TEMP
     $keep = @()
-    if ($answer -cne 'YES') { $keep = @('speak_config.json', 'speak_dictionary.json', 'speak_voice.json', 'recordings') }
+    if ($answer -cne 'YES') { $keep = @('data', 'recordings') }
     Get-ChildItem -LiteralPath $dir -Force | Where-Object { $keep -notcontains $_.Name } |
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     if (-not (Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue)) {
         Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue
         Write-Ok 'Speak has been removed.'
     } else {
-        Write-Ok "Speak has been removed. Your dictionary, settings and voice sample are still in $dir"
+        Write-Ok "Speak has been removed. Your personal data is still in $dir\data"
     }
 }
 
@@ -230,37 +239,33 @@ function Invoke-Install {
     if ($Uninstall) { Invoke-Uninstall $dir; return }
 
     Write-Host ''
-    Write-Host '  SPEAK  -  private voice dictation for Windows' -ForegroundColor White
+    Write-Host '  SPEAK  -  private voice dictation & meeting studio for Windows' -ForegroundColor White
     Write-Host "  Installing to: $dir"
-    Write-Host '  No admin rights are needed. This takes 5 to 15 minutes the first time.'
+    Write-Host '  No admin rights are needed. First-time setup takes 5 to 12 minutes.'
 
     Wait-SpeakClosed $dir
 
-    # The deepest file pip installs (in onnxruntime) adds ~125 characters to
-    # this folder. Unless long paths are enabled, Windows stops at 260.
     $longPaths = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled
     if ($dir.Length -gt 125 -and $longPaths -ne 1) {
-        Stop-Install "the folder path is too long for Windows ($($dir.Length) characters). Move the Speak folder somewhere shorter, for example $env:USERPROFILE\Speak, and run setup again."
+        Stop-Install "the folder path is too long for Windows ($($dir.Length) characters). Move Speak somewhere shorter, for example $env:USERPROFILE\Speak, and run setup again."
     }
 
-    Write-Step 'Step 1 of 5: Getting Speak'
+    Write-Step 'Step 1 of 6: Getting Speak'
     if ($localSource -and ([IO.Path]::GetFullPath($PSScriptRoot) -ieq $dir)) {
         Write-Ok 'Using the files in this folder.'
     } elseif ($localSource) {
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        Copy-Item -Path (Join-Path $PSScriptRoot '*') -Destination $dir -Recurse -Force -Exclude '.git', '.venv', 'models', '__pycache__', 'speak_config.json*', 'speak_dictionary.json*', 'speak_voice.json*', 'recordings'
+        Copy-Item -Path (Join-Path $PSScriptRoot '*') -Destination $dir -Recurse -Force -Exclude '.git', '.venv', 'models', 'data', '__pycache__', 'recordings', 'Speak.exe', 'Speak.exe.config', 'runtimes'
         Write-Ok "Copied from $PSScriptRoot"
     } else {
         Get-SpeakSource $dir $Branch
         Write-Ok 'Downloaded.'
     }
-    # Files from a downloaded ZIP carry the "Mark of the Web", which makes
-    # Windows show a security prompt every time the launcher starts.
     Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notlike '*\.venv\*' -and $_.FullName -notlike '*\models\*' } |
+        Where-Object { $_.FullName -notlike '*\.venv\*' -and $_.FullName -notlike '*\models\*' -and $_.FullName -notlike '*\data\*' } |
         Unblock-File -ErrorAction SilentlyContinue
 
-    Write-Step 'Step 2 of 5: Checking Python'
+    Write-Step 'Step 2 of 6: Checking Python'
     $python = Find-Python
     if ($python) { Write-Ok "Found $python" }
     else {
@@ -269,7 +274,7 @@ function Invoke-Install {
         Write-Ok "Installed $python"
     }
 
-    Write-Step 'Step 3 of 5: Installing Speak''s components'
+    Write-Step 'Step 3 of 6: Installing Speak''s Python packages'
     $venv = Join-Path $dir '.venv'
     $venvPy = Join-Path $venv 'Scripts\python.exe'
     if (-not (Test-Python $venvPy)) {
@@ -278,9 +283,7 @@ function Invoke-Install {
         & $python -m venv $venv
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $venvPy)) { Stop-Install 'could not create the Python environment.' }
     }
-    Write-Info 'Installing packages (about 300 MB)...'
-    # Only llama-cpp-python comes from its own wheel index (--no-deps, binary
-    # only); everything else, including its dependencies, comes from PyPI.
+    Write-Info 'Installing packages (about 300 MB, prebuilt wheels)...'
     & $venvPy -m pip install --disable-pip-version-check --no-input --quiet `
         --no-deps --only-binary :all: --index-url $LlamaWheelIndex 'llama-cpp-python>=0.3.0'
     if ($LASTEXITCODE -eq 0) {
@@ -290,42 +293,59 @@ function Invoke-Install {
     if ($LASTEXITCODE -ne 0) {
         Stop-Install 'the Python packages could not be installed. On a company network, a proxy or firewall may block pypi.org.'
     }
-    Write-Ok 'Components installed.'
+    Write-Ok 'Packages installed.'
 
-    Write-Step 'Step 4 of 5: Downloading the speech and AI models (one time, about 1.3 GB)'
+    Write-Step 'Step 4 of 6: Downloading offline speech and AI models (one time, ~3.6 GB)'
     Push-Location $dir
     try { & $venvPy -X utf8 (Join-Path $dir 'speak.py') --download-models }
     finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { Write-Warn 'Some models could not be downloaded. Speak will try again when it starts.' }
-    else { Write-Ok 'Models ready.' }
+    else { Write-Ok 'Models ready (Parakeet TDT 0.6B v3 + Gemma 4 E2B, SHA-256 verified).' }
 
-    Write-Step 'Step 5 of 5: Adding Speak to your Desktop and Start Menu'
-    $launcher = Join-Path $dir 'start_speak.bat'
+    Write-Step 'Step 5 of 6: Building native Win11 desktop window host (optional, zero prebuilt .exe)'
+    $buildHost = Join-Path $dir 'native\build_host.ps1'
+    $nativeExe = Join-Path $dir 'Speak.exe'
+    if (Test-Path -LiteralPath $buildHost) {
+        try {
+            & $buildHost -RootDir $dir
+            Write-Ok 'Built Speak.exe locally with Windows C# compiler.'
+        } catch {
+            Write-Warn "Native host build skipped ($($_.Exception.Message)). Speak will use Edge --app standalone window mode."
+        }
+    }
+
+    Write-Step 'Step 6 of 6: Adding Speak to your Desktop and Start Menu'
+    $useExe = Test-Path -LiteralPath $nativeExe
+    $targetPath = if ($useExe) { $nativeExe } else { 'wscript.exe' }
+    $targetArgs = if ($useExe) { '' } else { "`"$(Join-Path $dir 'Speak.vbs')`"" }
     $icon = (Join-Path $dir 'assets\speak.ico') + ',0'
     if ($NoShortcuts) {
         Write-Info 'Skipped (SPEAK_NO_SHORTCUTS=1).'
     } else {
         try {
             $sc = Get-ShortcutPaths
-            New-Shortcut $sc.Desktop $launcher '' $dir $icon 'Speak - private voice dictation'
+            New-Shortcut $sc.Desktop $targetPath $targetArgs $dir $icon 'Speak - Private Voice Dictation & Meeting Studio'
             New-Item -ItemType Directory -Force -Path $sc.StartFolder | Out-Null
-            New-Shortcut (Join-Path $sc.StartFolder 'Speak.lnk') $launcher '' $dir $icon 'Speak - private voice dictation'
+            New-Shortcut (Join-Path $sc.StartFolder 'Speak.lnk') $targetPath $targetArgs $dir $icon 'Speak - Private Voice Dictation & Meeting Studio'
             New-Shortcut (Join-Path $sc.StartFolder 'Uninstall Speak.lnk') (Join-Path $dir 'uninstall.cmd') '' $env:TEMP `
                 "$env:SystemRoot\System32\shell32.dll,31" 'Remove Speak from this computer'
             Set-UserPath $dir $true
             Write-Ok 'Desktop and Start Menu shortcuts created. You can also type "speak" in a new terminal.'
         } catch {
             Write-Warn "Shortcuts could not be created ($($_.Exception.Message))."
-            Write-Warn "Start Speak by double-clicking $launcher"
+            Write-Warn "Start Speak by double-clicking $(Join-Path $dir 'Launch Speak.cmd')"
         }
     }
 
     Write-Host ''
     Write-Host '  Speak is installed.' -ForegroundColor Green
     Write-Host '  Start it any time from the Speak icon on your Desktop or in the Start Menu.'
-    Write-Host '  Click where you want to write, tap the < key, speak, and tap < again.'
+    Write-Host '  Hold < to speak and release to insert, or tap < to toggle recording.'
     Write-Host ''
-    if (-not $NoLaunch) { Start-Process -FilePath $launcher -WorkingDirectory $dir }
+    if (-not $NoLaunch) {
+        if ($useExe) { Start-Process -FilePath $nativeExe -WorkingDirectory $dir }
+        else { Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$(Join-Path $dir 'Speak.vbs')`"" -WorkingDirectory $dir }
+    }
 }
 
 try { Invoke-Install }

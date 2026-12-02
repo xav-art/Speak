@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speak</title>
+  <link rel="icon" href="xwspace/assets/Logos/xw-favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="xwspace/tokens.css">
+  <link rel="stylesheet" href="xwspace/bundle.css">
+  <link rel="stylesheet" href="app.css">
+  <script src="xwspace/bundle.js" defer></script>
+  <script src="satellites.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- Frameless Win11 perimeter resize grips (active when hosted inside Speak.exe) -->
+  <div class="sv-resize sv-resize--n" data-resize="top" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--s" data-resize="bottom" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--w" data-resize="left" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--e" data-resize="right" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--nw" data-resize="topleft" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--ne" data-resize="topright" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--sw" data-resize="bottomleft" aria-hidden="true"></div>
+  <div class="sv-resize sv-resize--se" data-resize="bottomright" aria-hidden="true"></div>
+
+  <div class="sv-app">
+    <!-- ===================== INTEGRATED NATIVE TITLEBAR (40px) ===================== -->
+    <header class="sv-titlebar" id="app-titlebar">
+      <div class="sv-titlebar__left">
+        <button type="button" class="sv-brand-btn" data-nav="overview" aria-label="Speak Observatory">
+          <svg class="xw-logo__mark sv-brand-mark" viewBox="0 8 92 48" aria-hidden="true">
+            <defs><clipPath id="sv-moon-clip"><rect width="92" height="23.5"/></clipPath></defs>
+            <circle class="accent" cx="66" cy="20" r="9.5" clip-path="url(#sv-moon-clip)"/>
+            <polygon points="2.5,14 9.5,14 37.5,54 30.5,54"/>
+            <polygon points="30.5,14 37.5,14 9.5,54 2.5,54"/>
+            <polygon points="42.5,14 49.5,14 59.5,54 52.5,54"/>
+            <polygon points="52.5,54 59.5,54 69.5,26 62.5,26"/>
+            <polygon points="62.5,26 69.5,26 79.5,54 72.5,54"/>
+            <polygon points="72.5,54 79.5,54 89.5,14 82.5,14"/>
+          </svg>
+          <span class="sv-brand-name">Speak</span>
+        </button>
+        <span class="sv-titlebar__sep" aria-hidden="true">/</span>
+        <span class="sv-titlebar__crumb" id="page-title">Observatory</span>
+      </div>
+
+      <button type="button" class="sv-cmd-trigger" id="btn-command-palette" aria-label="Open command palette (Ctrl+K)">
+        <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="sv-cmd-trigger__text">Search commands or views</span>
+        <kbd class="sv-kbd">Ctrl K</kbd>
+      </button>
+
+      <div class="sv-titlebar__right">
+        <div class="sv-top-mic" title="Select active microphone">
+          <svg class="xw-icon sv-top-mic__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          <select id="top-mic-select" class="sv-top-mic__select" aria-label="Active microphone"></select>
+        </div>
+        <span class="sv-hotkey-chip data" id="topbar-hotkey" title="Active dictation hotkey">Hotkey: &lt;</span>
+        <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" id="btn-mic-test" aria-pressed="false">Test mic</button>
+        <button type="button" class="xw-btn xw-btn--primary xw-btn--sm" id="btn-dictate">Dictate</button>
+      </div>
+
+      <div class="sv-win-controls" id="win-controls" aria-label="Window controls">
+        <button type="button" class="sv-win-btn" id="win-min" aria-label="Minimize window" title="Minimize">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+        </button>
+        <button type="button" class="sv-win-btn" id="win-max" aria-label="Restore or maximize window" title="Restore down">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg>
+        </button>
+        <button type="button" class="sv-win-btn sv-win-btn--close" id="win-close" aria-label="Hide to system tray" title="Hide to tray">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================== DESKTOP BODY (RAIL + WORKSPACE) ===================== -->
+    <div class="sv-body">
+      <aside class="sv-rail" aria-label="Primary navigation">
+        <nav class="sv-nav" aria-label="Sections">
+          <button type="button" class="sv-nav__item" data-nav="overview" aria-current="page">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(-24 12 12)"/></svg>
+            <span>Observatory</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="history">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            <span>History</span>
+            <span class="sv-nav__badge xw-num" id="nav-history-count">0</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="dictionary">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>Dictionary</span>
+            <span class="sv-nav__badge xw-num" id="nav-dict-count">0</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="snippets">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Snippets</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="styles">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>App styles</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="meetings">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="17" cy="8" r="2.5"/><path d="M21 20v-1.5a3.5 3.5 0 0 0-2.5-3.3"/></svg>
+            <span>Meetings</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="engines">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.31L4.89 18.6A2 2 0 0 0 6.64 21.5h10.72a2 2 0 0 0 1.75-2.9L14 9.31V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>
+            <span>Engines</span>
+          </button>
+          <button type="button" class="sv-nav__item" data-nav="settings">
+            <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="sv-rail__foot">
+          <div class="sv-rail__engine-card">
+            <span class="caption sv-muted">Active speech engine</span>
+            <span class="data sv-rail__engine-name" id="rail-engine-name">Parakeet TDT v3</span>
+            <button type="button" class="xw-btn xw-btn--ghost xw-btn--sm sv-rail__switch" id="btn-quick-engine">Switch engine</button>
+          </div>
+          <div class="sv-rail__foot-row">
+            <button type="button" class="xw-theme-toggle" id="theme-toggle" aria-label="Switch colour theme">
+              <svg class="xw-icon xw-theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg class="xw-icon xw-theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <span class="caption sv-muted data">v2.0</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="sv-workspace" id="main-content">
+        <div class="sv-loading-strip" id="loading-banner" hidden aria-live="polite">
+          <span class="sv-loading-strip__dot" aria-hidden="true"></span>
+          <strong id="loading-title">Preparing offline models</strong>
+          <span id="loading-text" class="sv-muted">Loading speech and cleanup engines on CPU.</span>
+        </div>
+
+        <div class="sv-mictest-strip" id="mictest-banner" hidden aria-live="polite">
+          <span class="sv-loading-strip__dot" aria-hidden="true"></span>
+          <span class="sv-muted">Active mic:</span>
+          <strong class="sv-mictest-name" id="mictest-device-name">Detecting microphone...</strong>
+          <div class="sv-mictest-meter" aria-hidden="true"><div class="sv-mictest-meter__fill" id="mictest-meter-fill"></div></div>
+          <span class="data xw-num" id="mictest-level">0%</span>
+          <span class="caption sv-muted sv-mictest-hint" id="mictest-hint">Speak to test or switch mic in the top bar</span>
+          <button type="button" class="xw-btn xw-btn--ghost xw-btn--sm" id="btn-mictest-stop">Stop</button>
+        </div>
+
+        <div class="sv-live-strip" id="live-transcript-strip" hidden aria-live="polite">
+          <span class="sv-loading-strip__dot" aria-hidden="true"></span>
+          <span class="sv-tag sv-tag--active" id="live-chunks-badge">Live · 0 chunks</span>
+          <span class="sv-live-strip__text" id="live-transcript-text">Listening...</span>
+        </div>
+
+        <!-- ===================== 1. OBSERVATORY (ZERO-SCROLL MISSION CONTROL) ===================== -->
+        <section class="sv-view sv-cockpit" id="view-overview" data-view="overview">
+          <div class="sv-cockpit__left">
+            <!-- Orbital Satellite Telemetry Stage -->
+            <div class="sv-sat-stage xw-on-canvas">
+              <canvas class="xw-starfield" id="hero-starfield" aria-hidden="true"></canvas>
+              <canvas class="sv-sat-canvas" id="hero-orbit"></canvas>
+
+              <div class="sv-sat-stage__top">
+                <div class="sv-sat-stage__meta">
+                  <span class="xw-eyebrow sv-sat-stage__eyebrow" id="hero-telemetry-line">ORBITAL TELEMETRY · 0 CLOUD CALLS</span>
+                  <span class="sv-sat-chip data" id="spec-style">Default (clean)</span>
+                </div>
+                <button type="button" class="xw-motion-toggle sv-sat-motion" id="motion-toggle">Pause motion</button>
+              </div>
+
+              <div class="sv-sat-stage__bottom">
+                <div class="sv-sat-mic-readout">
+                  <span class="caption sv-sat-stage__credit">Active microphone</span>
+                  <span class="data sv-sat-cmd" id="sat-active-mic">Windows default</span>
+                </div>
+                <div class="sv-sat-stage__credits">
+                  <span class="data sv-sat-cmd" id="spec-cmd">Command: CTRL+ALT+E</span>
+                  <span class="caption sv-sat-stage__credit" id="hero-credit">Planet body: NASA, Apollo 11</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pipeline Latency + Language Breakdown -->
+            <div class="sv-latency-pane">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Pipeline latency and language share</span>
+                <ul class="xw-legend sv-legend-compact" aria-label="Latency stages">
+                  <li><span class="xw-swatch sv-sw-1"></span><span>Speech to text</span></li>
+                  <li><span class="xw-swatch sv-sw-2"></span><span>AI cleanup</span></li>
+                </ul>
+              </div>
+              <div class="sv-latency-grid">
+                <div class="sv-chart-box" id="latency-chart"></div>
+                <div class="sv-lang-bars" id="lang-breakdown"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sv-cockpit__right">
+            <!-- Row 1: KPI Strip -->
+            <ul class="sv-kpi-strip" aria-label="Dictation metrics">
+              <li class="sv-kpi">
+                <span class="sv-kpi__label">Words</span>
+                <span class="sv-kpi__val xw-num" id="stat-words">0</span>
+                <span class="sv-kpi__sub" id="stat-words-today">0 today</span>
+              </li>
+              <li class="sv-kpi">
+                <span class="sv-kpi__label">Saved</span>
+                <span class="sv-kpi__val xw-num"><span id="stat-saved">0.0</span><span class="sv-kpi__unit">m</span></span>
+                <span class="sv-kpi__sub" id="stat-wpm">0 WPM</span>
+              </li>
+              <li class="sv-kpi">
+                <span class="sv-kpi__label">Median</span>
+                <span class="sv-kpi__val xw-num"><span id="stat-latency">0.00</span><span class="sv-kpi__unit">s</span></span>
+                <span class="sv-kpi__sub" id="stat-stt-median">STT 0 ms</span>
+              </li>
+              <li class="sv-kpi">
+                <span class="sv-kpi__label">Fast-path</span>
+                <span class="sv-kpi__val xw-num"><span id="stat-fastpath">0</span><span class="sv-kpi__unit">%</span></span>
+                <span class="sv-kpi__sub">LLM skipped</span>
+              </li>
+            </ul>
+
+            <!-- Row 2: Acoustic Horizon + Live 4-Stage Pipeline Stepper -->
+            <div class="sv-telemetry-split">
+              <div class="sv-acoustic-mini xw-on-canvas">
+                <div class="sv-pane-head sv-pane-head--tight">
+                  <span class="sv-pane-title sv-pane-title--canvas" id="deck-status-title">Acoustic horizon</span>
+                  <span class="data xw-num sv-acoustic__timer" id="deck-timer">0:00</span>
+                </div>
+                <div class="sv-acoustic-mini__wrap">
+                  <canvas id="waveform-canvas" width="220" height="128" aria-label="Orbital live microphone telemetry"></canvas>
+                </div>
+                <div class="sv-acoustic-mini__foot">
+                  <span class="data xw-num" id="deck-signal-level">Signal: idle</span>
+                  <span class="caption sv-sat-stage__credit">16 kHz ring</span>
+                </div>
+              </div>
+
+              <div class="sv-stepper-pane">
+                <div class="sv-pane-head sv-pane-head--tight">
+                  <span class="sv-pane-title">Live signal path</span>
+                  <span class="data sv-muted" id="stage-total-ms">Idle</span>
+                </div>
+                <ol class="sv-stepper" id="pipeline-stepper">
+                  <li class="sv-step" data-stage="capture">
+                    <span class="sv-step__dot" aria-hidden="true"></span>
+                    <span class="sv-step__name">Capture</span>
+                    <span class="sv-step__ms data xw-num" id="step-ms-capture">220 ms pre-roll</span>
+                  </li>
+                  <li class="sv-step" data-stage="stt">
+                    <span class="sv-step__dot" aria-hidden="true"></span>
+                    <span class="sv-step__name" id="step-label-stt">Parakeet TDT</span>
+                    <span class="sv-step__ms data xw-num" id="step-ms-stt">Ready</span>
+                  </li>
+                  <li class="sv-step" data-stage="llm">
+                    <span class="sv-step__dot" aria-hidden="true"></span>
+                    <span class="sv-step__name" id="step-label-llm">Gemma 4 E2B</span>
+                    <span class="sv-step__ms data xw-num" id="step-ms-llm">Fast-path</span>
+                  </li>
+                  <li class="sv-step" data-stage="insert">
+                    <span class="sv-step__dot" aria-hidden="true"></span>
+                    <span class="sv-step__name">Insert</span>
+                    <span class="sv-step__ms data xw-num" id="step-ms-insert">Active cursor</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+
+            <!-- Row 3: Scrollable Recent Dictations Feed -->
+            <div class="sv-feed-pane">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Recent dictations</span>
+                <button type="button" class="xw-btn xw-btn--ghost xw-btn--sm" data-nav="history">Open history</button>
+              </div>
+              <div class="sv-scroll-area" id="recent-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 2. HISTORY (MASTER-DETAIL INSPECTOR) ===================== -->
+        <section class="sv-view sv-pane-view" id="view-history" data-view="history" hidden>
+          <div class="sv-view-bar">
+            <div class="xw-search sv-search-compact">
+              <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="history-search" class="xw-search__input" type="search" placeholder="Filter dictations (Ctrl+F)">
+            </div>
+            <div class="sv-chips" role="group" aria-label="Filter by language">
+              <button type="button" class="xw-chip" data-lang-filter="" aria-pressed="true">All</button>
+              <button type="button" class="xw-chip" data-lang-filter="en" aria-pressed="false">EN</button>
+              <button type="button" class="xw-chip" data-lang-filter="da" aria-pressed="false">DA</button>
+              <button type="button" class="xw-chip" data-lang-filter="de" aria-pressed="false">DE</button>
+              <button type="button" class="xw-chip" data-lang-filter="fr" aria-pressed="false">FR</button>
+            </div>
+            <span class="data sv-muted sv-bar-spacer" id="history-status">0 dictations</span>
+            <button type="button" class="xw-btn xw-btn--ghost xw-btn--sm" id="btn-clear-history">Clear all</button>
+          </div>
+
+          <div class="sv-master-detail">
+            <div class="sv-scroll-area sv-master-list" id="history-list"></div>
+            <aside class="sv-inspector" id="history-inspector">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Dictation inspector</span>
+                <span class="data sv-muted" id="insp-meta">Select a row</span>
+              </div>
+              <div class="sv-inspector__body" id="history-inspector-body">
+                <p class="sv-empty">Select any dictation on the left to inspect timings, copy text, or edit words to teach your dictionary.</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ===================== 3. DICTIONARY ===================== -->
+        <section class="sv-view sv-pane-view" id="view-dictionary" data-view="dictionary" hidden>
+          <div class="sv-view-bar sv-view-bar--forms">
+            <form class="sv-inline-bar" id="form-add-words">
+              <input id="dict-words-input" class="sv-input sv-input--sm" type="text" placeholder="Add words (comma-separated: Acme Corp, Kubernetes, Aarhus)">
+              <button type="submit" class="xw-btn xw-btn--primary xw-btn--sm">Add words</button>
+            </form>
+            <form class="sv-inline-bar" id="form-add-correction">
+              <input id="corr-heard" class="sv-input sv-input--sm" type="text" placeholder="Heard (arkus)" required>
+              <span class="data sv-muted" aria-hidden="true">-&gt;</span>
+              <input id="corr-word" class="sv-input sv-input--sm" type="text" placeholder="Replace (Aarhus)" required>
+              <button type="submit" class="xw-btn xw-btn--secondary xw-btn--sm">Save rule</button>
+            </form>
+          </div>
+
+          <div class="sv-split-panes">
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Personal vocabulary</span>
+                <span class="data xw-num sv-muted" id="dict-words-count">0 words</span>
+              </div>
+              <div class="sv-scroll-area" id="dict-words-list"></div>
+            </div>
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Learned mishearing rules</span>
+                <span class="data xw-num sv-muted" id="dict-corr-count">0 rules</span>
+              </div>
+              <div class="sv-scroll-area" id="dict-corr-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 4. SNIPPETS ===================== -->
+        <section class="sv-view sv-pane-view" id="view-snippets" data-view="snippets" hidden>
+          <div class="sv-split-panes sv-split-panes--form">
+            <form class="sv-pane-col sv-form-pane" id="form-snippet">
+              <div class="sv-pane-head"><span class="sv-pane-title">Add voice snippet</span></div>
+              <div class="sv-form-body">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="snip-trigger">Spoken trigger phrase</label>
+                  <input id="snip-trigger" class="sv-input sv-input--sm" type="text" placeholder="my email" required>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="snip-expansion">Expanded text</label>
+                  <textarea id="snip-expansion" class="sv-textarea" rows="4" placeholder="hello@example.com" required></textarea>
+                </div>
+                <div class="sv-form-row">
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="snip-mode">Match mode</label>
+                    <select id="snip-mode" class="sv-compact-select">
+                      <option value="exact">Full utterance</option>
+                      <option value="inline">Inline phrase</option>
+                    </select>
+                  </div>
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="snip-category">Category</label>
+                    <input id="snip-category" class="sv-input sv-input--sm" type="text" value="General">
+                  </div>
+                </div>
+                <div>
+                  <button type="submit" class="xw-btn xw-btn--primary xw-btn--sm">Save snippet</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Active voice snippets</span>
+                <span class="caption sv-muted">Expands in under 1 ms</span>
+              </div>
+              <div class="sv-scroll-area" id="snippets-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 5. APP STYLES ===================== -->
+        <section class="sv-view sv-pane-view" id="view-styles" data-view="styles" hidden>
+          <div class="sv-split-panes sv-split-panes--form">
+            <form class="sv-pane-col sv-form-pane" id="form-style">
+              <div class="sv-pane-head"><span class="sv-pane-title">Add app style rule</span></div>
+              <div class="sv-form-body">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="style-name">Profile name</label>
+                  <input id="style-name" class="sv-input sv-input--sm" type="text" placeholder="Jira tickets" required>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="style-match">Match executable or window title</label>
+                  <input id="style-match" class="sv-input sv-input--sm" type="text" placeholder="jira, code.exe, ms-teams.exe" required>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="style-mode">Formatting style</label>
+                  <select id="style-mode" class="sv-compact-select">
+                    <option value="clean">Clean (balanced)</option>
+                    <option value="casual">Casual (chat, drop trailing period)</option>
+                    <option value="formal">Formal (polished business)</option>
+                    <option value="technical">Technical (keep code and APIs exact)</option>
+                    <option value="verbatim">Verbatim (lightest touch)</option>
+                  </select>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="style-note">Optional AI guidance</label>
+                  <input id="style-note" class="sv-input sv-input--sm" type="text" placeholder="Keep ticket numbers intact.">
+                </div>
+                <div>
+                  <button type="submit" class="xw-btn xw-btn--primary xw-btn--sm">Save rule</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Application style rules</span>
+                <span class="caption sv-muted">Overrides standard formatting</span>
+              </div>
+              <div class="sv-scroll-area" id="styles-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 6. MEETINGS ===================== -->
+        <section class="sv-view sv-pane-view" id="view-meetings" data-view="meetings" hidden>
+          <div class="sv-view-bar">
+            <button type="button" class="xw-btn xw-btn--primary xw-btn--sm" id="btn-meeting-toggle">Record meeting</button>
+            <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" id="btn-enroll">Record voice sample (18 s)</button>
+            <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" id="btn-pick-audio">Transcribe audio file</button>
+            <button type="button" class="xw-btn xw-btn--ghost xw-btn--sm" id="btn-open-meetings">Open folder</button>
+            <span class="caption sv-muted sv-bar-spacer" id="meeting-status-copy">Captures mic and call audio locally.</span>
+            <span class="data sv-muted" id="voice-profile-status">No voice sample</span>
+          </div>
+
+          <div class="sv-master-detail sv-master-detail--meetings">
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Saved transcripts</span>
+                <span class="data sv-muted" id="meeting-folder-label"></span>
+              </div>
+              <div class="sv-scroll-area" id="meetings-list"></div>
+            </div>
+
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title" id="meeting-reader-title">Select a meeting</span>
+                <div class="sv-rename-bar" id="meeting-rename-bar" hidden>
+                  <select id="rename-old" class="sv-compact-select sv-compact-select--xs"></select>
+                  <input id="rename-new" class="sv-input sv-input--sm sv-input--xs" type="text" placeholder="Speaker name">
+                  <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" id="btn-rename-speaker">Rename</button>
+                </div>
+              </div>
+              <div class="sv-scroll-area sv-meeting-reader" id="meeting-reader">
+                <p class="sv-empty">Choose a transcript on the left to read summaries, action items, and speaker turns.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 7. ENGINES ===================== -->
+        <section class="sv-view sv-pane-view" id="view-engines" data-view="engines" hidden>
+          <div class="sv-engines-bench">
+            <div class="sv-pane-head sv-pane-head--tight">
+              <span class="sv-pane-title">Measured CPU benchmark: Parakeet TDT 0.6B v3 vs Faster-Whisper medium</span>
+              <ul class="xw-legend sv-legend-compact" aria-label="Engines compared">
+                <li><span class="xw-swatch sv-sw-1"></span><span>Parakeet TDT v3 (s)</span></li>
+                <li><span class="xw-swatch sv-sw-2"></span><span>Whisper medium (s)</span></li>
+              </ul>
+            </div>
+            <div id="engine-dumbbell" class="sv-dumbbell-compact"></div>
+          </div>
+
+          <div class="sv-engines-grid">
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Speech-to-text engines</span>
+                <span class="caption sv-muted">100% CPU offline</span>
+              </div>
+              <div class="sv-scroll-area" id="stt-models-list"></div>
+            </div>
+
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Local AI cleanup &amp; playground</span>
+                <span class="caption sv-muted">KV-cached prefixes</span>
+              </div>
+              <div class="sv-scroll-area sv-engines-right">
+                <div id="llm-models-list" class="sv-list"></div>
+                <div class="sv-playground-box">
+                  <div class="sv-pane-head sv-pane-head--tight">
+                    <span class="sv-pane-title">Cleanup playground</span>
+                    <div class="sv-sample-links">
+                      <button type="button" class="sv-mini-btn" data-sample="en">EN</button>
+                      <button type="button" class="sv-mini-btn" data-sample="da">DA</button>
+                      <button type="button" class="sv-mini-btn" data-sample="de">DE</button>
+                      <button type="button" class="sv-mini-btn" data-sample="fr">FR</button>
+                    </div>
+                  </div>
+                  <textarea id="pg-input" class="sv-textarea" rows="3" placeholder="Paste or click EN/DA/DE/FR to test cleanup without pasting."></textarea>
+                  <div class="sv-pg-controls">
+                    <select id="pg-lang" class="sv-compact-select">
+                      <option value="en">English</option>
+                      <option value="da">Danish</option>
+                      <option value="de">German</option>
+                      <option value="fr">French</option>
+                    </select>
+                    <select id="pg-style" class="sv-compact-select">
+                      <option value="clean">Clean</option>
+                      <option value="casual">Casual</option>
+                      <option value="formal">Formal</option>
+                      <option value="technical">Technical</option>
+                      <option value="verbatim">Verbatim</option>
+                    </select>
+                    <button type="button" class="xw-btn xw-btn--primary xw-btn--sm" id="btn-run-pg">Run test</button>
+                  </div>
+                  <div class="sv-pg-output" id="pg-output" hidden></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 8. SETTINGS (CATEGORIZED AUTO-SAVING DESKTOP INSPECTOR) ===================== -->
+        <section class="sv-view sv-pane-view" id="view-settings" data-view="settings" hidden>
+          <div class="sv-view-bar">
+            <div class="sv-subtabs" role="tablist" aria-label="Settings categories">
+              <button type="button" class="sv-subtab" role="tab" data-stab="hotkeys" aria-selected="true">Custom hotkeys</button>
+              <button type="button" class="sv-subtab" role="tab" data-stab="capture" aria-selected="false">Core &amp; capture</button>
+              <button type="button" class="sv-subtab" role="tab" data-stab="hud" aria-selected="false">HUD &amp; insertion</button>
+              <button type="button" class="sv-subtab" role="tab" data-stab="intelligence" aria-selected="false">Language &amp; AI</button>
+            </div>
+            <span class="caption sv-muted sv-bar-spacer" id="settings-autosave-hint">Changes save automatically.</span>
+          </div>
+
+          <!-- Sub-tab 1: Custom Hotkeys -->
+          <div class="sv-stab-panel sv-split-panes sv-split-panes--form" data-stab-panel="hotkeys">
+            <form class="sv-pane-col sv-form-pane" id="form-custom-hotkey">
+              <div class="sv-pane-head"><span class="sv-pane-title">Add custom hotkey</span></div>
+              <div class="sv-form-body">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="chk-name">Label</label>
+                  <input id="chk-name" class="sv-input sv-input--sm" type="text" placeholder="Dictate in Danish" required>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="chk-key">Key combination</label>
+                  <div class="sv-key-capture">
+                    <input id="chk-key" class="sv-input sv-input--sm data" type="text" placeholder="CTRL+ALT+D" required>
+                    <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" data-record-target="chk-key">Press keys</button>
+                  </div>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="chk-action">Action</label>
+                  <select id="chk-action" class="sv-compact-select">
+                    <option value="dictate">Start or stop dictation</option>
+                    <option value="dictate_lang">Dictate in a specific language</option>
+                    <option value="dictate_style">Dictate with a specific style</option>
+                    <option value="snippet">Insert a voice snippet</option>
+                    <option value="command">Voice command (edit selection)</option>
+                    <option value="meeting">Record or stop meeting</option>
+                    <option value="toggle_engine">Switch Parakeet / Whisper</option>
+                    <option value="studio">Open Speak Studio</option>
+                  </select>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="chk-param">Option (language, style, or snippet)</label>
+                  <input id="chk-param" class="sv-input sv-input--sm" type="text" placeholder="da, formal, or my signature">
+                </div>
+                <div>
+                  <button type="submit" class="xw-btn xw-btn--primary xw-btn--sm">Add hotkey</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="sv-pane-col">
+              <div class="sv-pane-head">
+                <span class="sv-pane-title">Active Windows hotkeys</span>
+                <span class="caption sv-muted">Live binding status</span>
+              </div>
+              <div class="sv-scroll-area" id="custom-hotkeys-list"></div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Core & Capture -->
+          <div class="sv-stab-panel sv-settings-scroll" data-stab-panel="capture" hidden>
+            <div class="sv-settings-card">
+              <div class="sv-form-row">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-hotkey">Dictation hotkey</label>
+                  <div class="sv-key-capture">
+                    <input id="set-hotkey" class="sv-input sv-input--sm data" type="text" placeholder="&lt; or F8">
+                    <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" data-record-target="set-hotkey">Press keys</button>
+                  </div>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-hotkey-mode">Trigger mode</label>
+                  <select id="set-hotkey-mode" class="sv-compact-select">
+                    <option value="hold">Hold to talk (short tap toggles)</option>
+                    <option value="toggle">Tap to start, tap again to stop</option>
+                  </select>
+                </div>
+              </div>
+              <div class="sv-form-row">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-command-hotkey">Voice command hotkey</label>
+                  <div class="sv-key-capture">
+                    <input id="set-command-hotkey" class="sv-input sv-input--sm data" type="text">
+                    <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" data-record-target="set-command-hotkey">Press keys</button>
+                  </div>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-learn-hotkey">Learn correction hotkey</label>
+                  <div class="sv-key-capture">
+                    <input id="set-learn-hotkey" class="sv-input sv-input--sm data" type="text">
+                    <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" data-record-target="set-learn-hotkey">Press keys</button>
+                  </div>
+                </div>
+              </div>
+              <div class="sv-form-row">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-mic">Microphone device</label>
+                  <select id="set-mic" class="sv-compact-select"></select>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-silence">Auto-stop silence (seconds, 0 = off)</label>
+                  <input id="set-silence" class="sv-input sv-input--sm" type="number" min="0" max="15" step="0.5" value="0">
+                </div>
+              </div>
+              <div class="sv-toggle-list">
+                <label class="sv-toggle-row">
+                  <span><strong>Instant-wake pre-roll microphone</strong><small>Keep 220 ms ring buffer warm for zero start lag</small></span>
+                  <input id="set-instant-mic" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>Audio confirmation tones</strong><small>Play short cues on start, stop, and insert</small></span>
+                  <input id="set-sound-cues" class="sv-switch" type="checkbox">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: HUD & Insertion -->
+          <div class="sv-stab-panel sv-settings-scroll" data-stab-panel="hud" hidden>
+            <div class="sv-settings-card">
+              <div class="sv-form-row">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-hud-pos">Floating HUD position</label>
+                  <select id="set-hud-pos" class="sv-compact-select">
+                    <option value="bottom">Bottom centre</option>
+                    <option value="top">Top centre</option>
+                  </select>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-paste-mode">Text insertion method</label>
+                  <select id="set-paste-mode" class="sv-compact-select">
+                    <option value="auto">Automatic (clipboard for apps, typing for terminals)</option>
+                    <option value="clipboard">Always clipboard paste</option>
+                    <option value="typing">Always direct Unicode typing</option>
+                  </select>
+                </div>
+              </div>
+              <div class="sv-toggle-list">
+                <label class="sv-toggle-row">
+                  <span><strong>Show always-on-top floating HUD capsule</strong><small>Displays live waveform without stealing keyboard focus</small></span>
+                  <input id="set-hud-enabled" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>Keep thin clickable resting pill when idle</strong><small>Subtle hover-to-speak pill at screen edge</small></span>
+                  <input id="set-hud-idle" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>Restore previous clipboard content</strong><small>Preserves what you copied before dictating</small></span>
+                  <input id="set-restore-clip" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>Start Speak at Windows sign-in</strong><small>Adds user-space startup entry (no admin rights)</small></span>
+                  <input id="set-autostart" class="sv-switch" type="checkbox">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 4: Language & AI -->
+          <div class="sv-stab-panel sv-settings-scroll" data-stab-panel="intelligence" hidden>
+            <div class="sv-settings-card">
+              <div class="sv-form-row">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-ai-mode">AI cleanup mode</label>
+                  <select id="set-ai-mode" class="sv-compact-select">
+                    <option value="off">Off (raw speech-to-text, fastest offline)</option>
+                    <option value="local">Local AI (Gemma 4 / Qwen 3, 100% offline)</option>
+                    <option value="cloud">Cloud opt-in (Gemini, OpenAI, Claude, DeepSeek, Custom)</option>
+                  </select>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-default-style">Standard formatting style</label>
+                  <select id="set-default-style" class="sv-compact-select">
+                    <option value="clean">Clean (smart spacing and paragraphs)</option>
+                    <option value="formal">Formal (polished business)</option>
+                    <option value="casual">Casual (compact chat)</option>
+                    <option value="technical">Technical (compact, keep code exact)</option>
+                    <option value="verbatim">Verbatim (raw transcript)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Local AI sub-panel -->
+              <div class="sv-ai-subbox" id="ai-local-box">
+                <div class="sv-form-row">
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="set-local-model">Local AI model</label>
+                    <select id="set-local-model" class="sv-compact-select">
+                      <option value="gemma4-e2b">Gemma 4 E2B (best multilingual cleanup)</option>
+                      <option value="qwen3-1.7b">Qwen 3 1.7B (faster on long dictations)</option>
+                    </select>
+                  </div>
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="set-llm-threads">Local AI CPU threads</label>
+                    <input id="set-llm-threads" class="sv-input sv-input--sm" type="number" min="1" max="16" value="6">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Multi-Provider Cloud AI opt-in sub-panel -->
+              <div class="sv-ai-subbox" id="ai-cloud-box" hidden>
+                <div class="sv-form-row">
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="set-cloud-provider">Cloud AI provider</label>
+                    <select id="set-cloud-provider" class="sv-compact-select">
+                      <option value="gemini">Google Gemini</option>
+                      <option value="openai">OpenAI (GPT-4.1 / GPT-4o)</option>
+                      <option value="claude">Anthropic Claude (Haiku / Sonnet)</option>
+                      <option value="deepseek">DeepSeek (Chat / Reasoner)</option>
+                      <option value="custom">Custom (OpenAI-compatible: Groq, OpenRouter, Ollama, LM Studio)</option>
+                    </select>
+                  </div>
+                  <div class="sv-input-group" id="cloud-model-select-group">
+                    <label class="sv-field-label" for="set-cloud-model" id="cloud-model-label">Model (synced with your account)</label>
+                    <select id="set-cloud-model" class="sv-compact-select">
+                      <option value="auto">Auto (fastest available Flash-Lite)</option>
+                      <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                      <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Custom OpenAI-compatible URL + model ID (shown only when provider = custom) -->
+                <div class="sv-form-row" id="cloud-custom-row" hidden>
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="set-cloud-base-url">OpenAI-compatible base URL</label>
+                    <input id="set-cloud-base-url" class="sv-input sv-input--sm data" type="url" placeholder="https://api.groq.com/openai/v1 or http://localhost:11434/v1">
+                  </div>
+                  <div class="sv-input-group">
+                    <label class="sv-field-label" for="set-cloud-custom-model">Model ID</label>
+                    <input id="set-cloud-custom-model" class="sv-input sv-input--sm data" type="text" list="cloud-custom-models-list" placeholder="llama-3.3-70b-versatile or llama3.2">
+                    <datalist id="cloud-custom-models-list"></datalist>
+                  </div>
+                </div>
+
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-cloud-key" id="cloud-key-label">API key (Windows Credential Vault: Speak:GeminiApiKey)</label>
+                  <div class="sv-key-capture">
+                    <input id="set-cloud-key" class="sv-input sv-input--sm data" type="password" placeholder="Paste key from aistudio.google.com/apikey" autocomplete="off">
+                    <div class="sv-row-item__actions">
+                      <button type="button" class="xw-btn xw-btn--primary xw-btn--sm" id="btn-save-cloud-key">Save to vault</button>
+                      <button type="button" class="xw-btn xw-btn--ghost xw-btn--sm" id="btn-clear-cloud-key">Remove</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sv-cloud-status-row">
+                  <span class="caption sv-muted">Vault status:</span>
+                  <span class="sv-tag" id="cloud-key-badge">Not stored</span>
+                  <button type="button" class="xw-btn xw-btn--secondary xw-btn--sm" id="btn-test-cloud">Test &amp; load models</button>
+                </div>
+
+                <div class="sv-toggle-list">
+                  <label class="sv-toggle-row">
+                    <span><strong>Allow Cloud AI for meeting transcripts and summaries</strong><small>Off by default: keeps recorded meetings 100% local on Gemma 4 / Qwen 3 even when Cloud AI formats dictations</small></span>
+                    <input id="set-meeting-cloud-ai" class="sv-switch" type="checkbox">
+                  </label>
+                </div>
+
+                <p class="caption sv-muted sv-cloud-note" id="cloud-test-output">Encrypted with Windows DPAPI tied to your login. Audio stays on this PC; only text chunks go to your chosen provider over HTTPS.</p>
+              </div>
+
+              <!-- Standard formatting rules sub-panel -->
+              <div class="sv-ai-subbox" id="std-format-box">
+                <div class="sv-pane-head sv-pane-head--tight">
+                  <span class="sv-pane-title">Standard formatting</span>
+                  <span class="caption sv-muted" id="std-format-hint">Applies when no app rule matches.</span>
+                </div>
+                <div class="sv-toggle-list">
+                  <label class="sv-toggle-row">
+                    <span><strong>Blank line after greetings</strong><small>Start a new paragraph after Hello, Hi, or Dear</small></span>
+                    <input id="set-fmt-greetings" class="sv-switch" type="checkbox">
+                  </label>
+                  <label class="sv-toggle-row">
+                    <span><strong>Automatic paragraph breaks</strong><small>Split longer dictations into separate paragraphs on topic shifts</small></span>
+                    <input id="set-fmt-paragraphs" class="sv-switch" type="checkbox">
+                  </label>
+                  <label class="sv-toggle-row">
+                    <span><strong>Sign-offs on a new paragraph</strong><small>Place closings such as Have a nice day on a separate line</small></span>
+                    <input id="set-fmt-signoffs" class="sv-switch" type="checkbox">
+                  </label>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-default-style-note">Standard AI guidance (optional)</label>
+                  <input id="set-default-style-note" class="sv-input sv-input--sm" type="text" placeholder="Example: Use short paragraphs and bullet lists.">
+                </div>
+              </div>
+
+              <div class="sv-form-row">
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-language">Dictation language</label>
+                  <select id="set-language" class="sv-compact-select">
+                    <option value="">Auto-detect (English, Danish, German, French)</option>
+                    <option value="en">English only</option>
+                    <option value="da">Danish only</option>
+                    <option value="de">German only</option>
+                    <option value="fr">French only</option>
+                  </select>
+                </div>
+                <div class="sv-input-group">
+                  <label class="sv-field-label" for="set-pk-threads">Parakeet CPU threads</label>
+                  <input id="set-pk-threads" class="sv-input sv-input--sm" type="number" min="1" max="16" value="6">
+                </div>
+              </div>
+
+              <div class="sv-toggle-list">
+                <label class="sv-toggle-row">
+                  <span><strong>Live transcription while speaking</strong><small>Transcribe and clean completed chunks in background while you talk</small></span>
+                  <input id="set-live-transcription" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>Fast-path AI skip</strong><small>Skip AI cleanup automatically on short, already clean phrases</small></span>
+                  <input id="set-fastpath" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>App-aware style profiles</strong><small>Match formatting automatically to Outlook, Teams, VS Code</small></span>
+                  <input id="set-app-styles" class="sv-switch" type="checkbox">
+                </label>
+                <label class="sv-toggle-row">
+                  <span><strong>Spoken voice snippets</strong><small>Expand saved triggers in under 1 ms</small></span>
+                  <input id="set-snippets" class="sv-switch" type="checkbox">
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ===================== BOTTOM STATUS BAR (26px) ===================== -->
+    <footer class="sv-statusbar" aria-live="polite">
+      <div class="sv-statusbar__left">
+        <span class="sv-status-dot sv-status-dot--ok" id="status-dot" aria-hidden="true"></span>
+        <span class="data" id="status-word">Ready</span>
+        <span class="sv-statusbar__sep" aria-hidden="true">|</span>
+        <span class="data sv-muted" id="status-engine">parakeet-tdt-0.6b-v3</span>
+        <span class="sv-statusbar__sep" aria-hidden="true">|</span>
+        <span class="data sv-muted" id="status-llm">gemma4-e2b</span>
+        <span class="sv-statusbar__sep" aria-hidden="true">|</span>
+        <span class="data sv-muted" id="status-privacy">Offline · 0 cloud calls</span>
+      </div>
+      <div class="sv-statusbar__right">
+        <span class="data sv-saved-badge" id="status-saved" hidden>Saved</span>
+        <span class="data sv-muted" id="status-fg">Target: desktop</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL (Ctrl+K) ===================== -->
+  <div class="sv-palette-backdrop" id="cmd-palette" hidden>
+    <div class="sv-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="sv-palette__head">
+        <svg class="xw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="cmd-palette-input" class="sv-palette__input" type="text" placeholder="Type a command, view, engine, or language..." autocomplete="off">
+        <kbd class="sv-kbd">Esc</kbd>
+      </div>
+      <ul class="sv-palette__list" id="cmd-palette-list" role="listbox"></ul>
+    </div>
+  </div>
+
+  <!-- ===================== CUSTOM CONTEXT MENU ===================== -->
+  <div class="sv-ctx-menu" id="ctx-menu" hidden role="menu">
+    <button type="button" class="sv-ctx-menu__item" data-ctx="copy">Copy cleaned text</button>
+    <button type="button" class="sv-ctx-menu__item" data-ctx="copy-raw">Copy raw transcript</button>
+    <button type="button" class="sv-ctx-menu__item" data-ctx="inspect">Edit &amp; teach dictionary</button>
+    <button type="button" class="sv-ctx-menu__item sv-ctx-menu__item--danger" data-ctx="delete">Delete dictation</button>
+  </div>
+
+  <div class="sv-toast" id="toast" hidden role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,7 +1,8 @@
-# AI models (3+ GB) - distributed by copying the folder, not via git
+# AI models (3+ GB) - downloaded on first run, never committed to git
 models/
 
-# Personal, per-user data - never commit
+# Personal user data (config, dictionary, SQLite history DB, logs, WebView2 profile)
+data/
 speak_dictionary.json
 speak_dictionary.json.bak-*
 speak_dictionary.json.tmp
@@ -14,14 +15,27 @@ speak_voice.json.tmp
 # Meeting audio waiting to be transcribed (deleted after transcription)
 recordings/
 
+# Locally compiled Win11 native WebView2 host & NuGet assemblies (built by install.ps1)
+/Speak.exe
+/Speak.exe.config
+/SpeakV2.exe
+/SpeakV2.exe.config
+native/*.dll
+runtimes/
+
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
 
-# Benchmark output (bench/run_bench.py)
+# Benchmark results & temporary files
 bench/results/
+bench/results*.json
+.render-*.html
+*.log
+*.tmp
+*.corrupt-*
 
-# Salesforce CLI cache created when sf runs in this folder
+# Tooling caches
 .sf/
